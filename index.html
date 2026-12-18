@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CallCoach — Voice AI practice agent</title>
+<meta name="description" content="A free browser voice AI practice agent with speech, coaching scores, and call summaries. No API key required.">
+<style>
+:root{--bg:#0b1020;--panel:#141b33;--panel2:#1a2447;--text:#f4f7ff;--muted:#b7c2e2;--accent:#7c5cff;--accent2:#2dd4bf;--line:#2b3866}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(900px 480px at 85% -10%,#263a7a 0,transparent 60%),var(--bg);color:var(--text)}
+header{padding:42px 6vw 22px}.eyebrow{color:var(--accent2);font-weight:850;letter-spacing:.14em;text-transform:uppercase;font-size:12px}h1{font-size:clamp(38px,6vw,70px);line-height:.96;margin:10px 0}h1 span{color:var(--accent2)}.sub{color:var(--muted);max-width:800px;font-size:18px;line-height:1.55}
+main{display:grid;grid-template-columns:360px 1fr;gap:20px;padding:10px 6vw 48px}@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:20px;padding:20px}h2{margin:0 0 14px}label{display:block;color:var(--muted);font-size:13px;font-weight:750;margin:16px 0 7px}select,textarea{width:100%;background:#0c1329;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px}textarea{min-height:92px}
+button{border:0;border-radius:999px;padding:12px 17px;font-weight:850;cursor:pointer;background:var(--accent2);color:#03251f}button.secondary{background:#202b52;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:not-allowed}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.note{color:var(--muted);line-height:1.55}.check{display:flex;gap:9px;align-items:center;color:var(--muted);margin-top:14px}
+#transcript{display:flex;flex-direction:column;gap:12px;min-height:330px}.msg{max-width:86%;padding:13px 15px;border-radius:18px;line-height:1.5}.agent{align-self:flex-start;background:#0c1329;border:1px solid var(--line);border-bottom-left-radius:5px}.you{align-self:flex-end;background:var(--accent);border-bottom-right-radius:5px}.who{font-size:11px;text-transform:uppercase;letter-spacing:.1em;opacity:.75;margin-bottom:5px;font-weight:850}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}.kpi{background:#0c1329;border:1px solid var(--line);border-radius:16px;padding:14px}.kpi b{font-size:26px;display:block}.kpi span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em}.pulse{display:inline-block;width:10px;height:10px;border-radius:50%;background:#64748b;margin-right:7px}.pulse.live{background:#fb7185;box-shadow:0 0 0 6px rgba(251,113,133,.16)}footer{padding:0 6vw 36px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">CallCoach Voice AI</div><h1>Practice the call<br><span>before it counts.</span></h1><p class="sub">Talk or type with a coaching agent that asks realistic follow-ups, scores clarity, empathy, and specificity, then turns the conversation into next steps. It runs free in your browser — no account or API key.</p></header>
+<main>
+<section class="card">
+<h2>Choose a scenario</h2>
+<label for="scenario">Practice call</label>
+<select id="scenario">
+<option value="appointment">Book an appointment</option>
+<option value="support">Handle a support issue</option>
+<option value="discovery">Sales discovery</option>
+<option value="interview">Interview practice</option>
+</select>
+<label for="goal">Your goal for this call</label>
+<textarea id="goal">Leave with a clear next step and a time that works for both sides.</textarea>
+<label class="check"><input type="checkbox" id="speak" checked> Speak agent replies aloud</label>
+<div class="row"><button id="start">Start call</button><button class="secondary" id="mic" disabled>🎙 Speak</button><button class="secondary" id="finish" disabled>Finish &amp; summarize</button></div>
+<p class="note"><span class="pulse" id="pulse"></span><span id="status">Ready when you are. Speech recognition depends on browser support; typing always works.</span></p>
+</section>
+<section>
+<div class="kpis"><div class="kpi"><span>Clarity</span><b id="kClarity">—</b></div><div class="kpi"><span>Empathy</span><b id="kEmpathy">—</b></div><div class="kpi"><span>Specifics</span><b id="kSpecific">—</b></div><div class="kpi"><span>Turns</span><b id="kTurns">0</b></div></div>
+<div class="card"><h2>Conversation</h2><div id="transcript" aria-live="polite"></div>
+<label for="reply">Your reply</label><textarea id="reply" placeholder="Type here, or use Speak after starting the call…"></textarea>
+<div class="row"><button id="send" disabled>Send reply</button><button class="secondary" id="copy" disabled>Copy summary</button></div></div>
+<div class="card" style="margin-top:20px"><h2>Call summary</h2><p class="note" id="summary">Finish a practice call and your summary, strengths, and one improvement to try next will appear here.</p></div>
+</section>
+</main>
+<footer>CallCoach is a practice tool. Do not enter passwords, payment details, or other secrets. Conversation text stays in this browser tab unless you copy it.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const scenarios={
+ appointment:{title:'appointment booking',opening:"Hi, thanks for calling. I can help you book that. What are you hoping to get scheduled, and what days usually work best for you?",prompts:["Got it. Is morning or afternoon easier for you, and is there a time I should avoid?","Perfect. What name and callback number should I put on the booking?","Thanks. Before I lock it in, is there anything the team should prepare for your visit?"]},
+ support:{title:'support call',opening:"I'm sorry you're dealing with that — let's sort it out together. What happened, and when did you first notice it?",prompts:["Thanks, that helps. What have you already tried, so I don't ask you to repeat steps?","Understood. If we can fix only one thing on this call, what matters most to you?","Okay. I'll summarize the next step and check it works for you before we finish."]},
+ discovery:{title:'discovery call',opening:"Thanks for making time. Before I pitch anything, what problem are you most trying to solve right now?",prompts:["Interesting. How are you handling that today, and where does it break down?","Who else feels that pain, and how would you know a fix was working?","If we met again next week, what would make that conversation clearly worth it?"]},
+ interview:{title:'interview practice',opening:"Let's practice. Tell me about a project you're proud of — what was your role, and what changed because of your work?",prompts:["Good start. What was the hardest trade-off in that project, and how did you decide?","Can you give me a measurable result or a concrete example of the impact?","Last one: what would you do differently if you started that project again?"]}
+};
+let active=false,turn=0,userTexts=[],summaryText='';
+function add(who,text){const d=document.createElement('div');d.className='msg '+(who==='You'?'you':'agent');d.innerHTML='<div class="who">'+who+'</div>';d.appendChild(document.createTextNode(text));$('transcript').appendChild(d);d.scrollIntoView({behavior:'smooth',block:'nearest'});if(who!=='You')speak(text)}
+function speak(text){if(!$('speak').checked||!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;speechSynthesis.speak(u)}
+function score(text){
+ const words=text.trim().split(/\s+/).filter(Boolean);
+ const clarity=Math.min(98,Math.round(45+Math.min(words.length,45)*.9-(text.length>420?12:0)));
+ const empathyHits=(text.match(/thank|please|sorry|understand|appreciate|happy to|together|works for you/gi)||[]).length;
+ const empathy=Math.min(98,52+empathyHits*13);
+ const specificHits=(text.match(/\b\d+\b|monday|tuesday|wednesday|thursday|friday|morning|afternoon|tomorrow|next week|because|for example/gi)||[]).length;
+ const specific=Math.min(98,48+specificHits*12);
+ return{clarity,empathy,specific};
+}
+function renderScores(){if(!userTexts.length)return;const all=userTexts.map(score);const avg=k=>Math.round(all.reduce((a,s)=>a+s[k],0)/all.length);$('kClarity').textContent=avg('clarity');$('kEmpathy').textContent=avg('empathy');$('kSpecific').textContent=avg('specific');$('kTurns').textContent=userTexts.length}
+function start(){active=true;turn=0;userTexts=[];summaryText='';$('transcript').innerHTML='';$('summary').textContent='Call in progress…';$('start').disabled=true;$('send').disabled=false;$('finish').disabled=false;$('mic').disabled=!recognition;$('pulse').className='pulse live';$('status').textContent='Call live. Reply by voice or text.';renderScores();add('CallCoach',scenarios[$('scenario').value].opening)}
+function send(){const text=$('reply').value.trim();if(!active||!text)return;$('reply').value='';userTexts.push(text);add('You',text);renderScores();const s=scenarios[$('scenario').value];const next=s.prompts[Math.min(turn,s.prompts.length-1)];turn++;setTimeout(()=>add('CallCoach',next),350)}
+function finish(){if(!active)return;active=false;$('start').disabled=false;$('send').disabled=true;$('finish').disabled=true;$('mic').disabled=true;$('pulse').className='pulse';if('speechSynthesis' in window)speechSynthesis.cancel();
+ const s=scenarios[$('scenario').value];const scores=userTexts.length?userTexts.map(score):[{clarity:0,empathy:0,specific:0}];const avg=k=>Math.round(scores.reduce((a,x)=>a+x[k],0)/scores.length);
+ const weakest=[['clarity',avg('clarity')],['empathy',avg('empathy')],['specifics',avg('specific')]].sort((a,b)=>a[1]-b[1])[0][0];
+ summaryText='CallCoach summary — '+s.title+'. Goal: '+$('goal').value.trim()+' Turns: '+userTexts.length+'. Scores: clarity '+avg('clarity')+', empathy '+avg('empathy')+', specifics '+avg('specific')+'. Next improvement: strengthen '+weakest+' by adding one concrete detail and confirming the next step before closing.';
+ $('summary').textContent=summaryText;$('copy').disabled=false;$('status').textContent='Call finished. Summary ready to copy.';add('CallCoach','Nice work. I have scored the call and written your summary below.');}
+let recognition=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){recognition=new SR();recognition.lang='en-US';recognition.interimResults=false;recognition.onresult=e=>{$('reply').value=e.results[0][0].transcript;send()};recognition.onerror=()=>{$('status').textContent='Microphone recognition was unavailable. Typing still works.'};recognition.onend=()=>{$('mic').textContent='🎙 Speak'}}
+$('start').onclick=start;$('send').onclick=send;$('finish').onclick=finish;
+$('reply').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))send()});
+$('mic').onclick=()=>{if(!recognition)return;$('mic').textContent='Listening…';try{recognition.start()}catch(e){$('status').textContent='Microphone is already listening.'}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('status').textContent='Summary copied.'}catch(e){$('status').textContent=summaryText}};
+add('CallCoach','Pick a scenario, set your goal, and start when ready. I will ask follow-ups like a real caller.');
+</script>
+</body>
+</html>
